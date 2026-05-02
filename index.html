@@ -1,0 +1,793 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Realm of Echoes — MMO RPG</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&family=Crimson+Text:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --gold:#c9a227;--gold2:#e8c84a;--gold3:#6b4f0a;
+  --dark:#0d0a04;--dark2:#1a1208;--panel:#211808;--panel2:#170f04;
+  --border:#3d2a0a;--border2:#5a3e1b;
+  --text:#e8d5a0;--muted:#7a6040;--muted2:#9a8060;
+  --hp:#cc2222;--mp:#2255cc;--xp:#22aa22;
+  --btn:#2a1c06;--btn-h:#3d2a0a;
+  --common:#c9a227;--rare:#a060f0;--epic:#20c0f0;
+  --r:5px;
+}
+html,body{height:100%;background:var(--dark)}
+body{font-family:'Crimson Text',serif;color:var(--text);overflow:hidden}
+
+/* ===== LOGIN ===== */
+#login-screen{
+  position:fixed;inset:0;display:flex;align-items:center;justify-content:center;
+  background:radial-gradient(ellipse at center,#1a1004 0%,#0d0a04 70%);
+  z-index:1000;
+}
+.login-box{
+  text-align:center;padding:50px 60px;
+  background:linear-gradient(145deg,#1e1508,#130e04);
+  border:1px solid var(--border2);border-radius:8px;
+  box-shadow:0 0 60px rgba(201,162,39,0.08),0 0 0 1px #2a1c06;
+}
+.login-box h1{font-family:'Cinzel',serif;font-size:36px;color:var(--gold);letter-spacing:3px;margin-bottom:6px;text-shadow:0 0 20px rgba(201,162,39,0.4)}
+.login-box p{color:var(--muted2);font-size:14px;margin-bottom:30px;font-style:italic}
+.login-box input{
+  display:block;width:100%;padding:10px 16px;margin-bottom:14px;
+  background:#0d0a04;border:1px solid var(--border2);border-radius:var(--r);
+  color:var(--text);font-family:'Crimson Text',serif;font-size:16px;
+  outline:none;transition:.2s;
+}
+.login-box input:focus{border-color:var(--gold)}
+.login-box button{
+  width:100%;padding:11px;background:linear-gradient(135deg,#3d2a0a,#5a3e1b);
+  border:1px solid var(--gold);border-radius:var(--r);
+  color:var(--gold);font-family:'Cinzel',serif;font-size:14px;letter-spacing:2px;
+  cursor:pointer;transition:.2s;
+}
+.login-box button:hover{background:linear-gradient(135deg,#5a3e1b,#7a5520);box-shadow:0 0 15px rgba(201,162,39,0.2)}
+.server-input{font-size:13px!important;color:var(--muted2)!important}
+
+/* ===== MAIN LAYOUT ===== */
+#app{display:none;flex-direction:column;height:100vh}
+
+/* HUD */
+.hud{
+  display:flex;align-items:center;gap:10px;padding:6px 14px;
+  background:var(--panel2);border-bottom:1px solid var(--border);
+  flex-shrink:0;flex-wrap:wrap;
+}
+.char-name{font-family:'Cinzel',serif;font-size:14px;color:var(--gold);font-weight:700}
+.lv-badge{background:var(--border);border:1px solid var(--gold3);color:var(--gold);font-family:'Cinzel',serif;font-size:10px;padding:2px 8px;border-radius:3px}
+.bar-group{display:flex;align-items:center;gap:5px}
+.bar-label{font-size:10px;color:var(--muted);width:20px}
+.bar-wrap{width:80px;height:8px;background:#0d0a04;border:1px solid var(--border);border-radius:2px;overflow:hidden}
+.bar-fill{height:100%;transition:width .4s;border-radius:1px}
+.hp-fill{background:linear-gradient(90deg,#881111,#cc2222)}
+.mp-fill{background:linear-gradient(90deg,#112288,#2255cc)}
+.xp-fill{background:linear-gradient(90deg,#115511,#22aa22)}
+.bar-txt{font-size:10px;color:var(--muted);white-space:nowrap}
+.gold-hud{margin-left:auto;color:var(--gold);font-family:'Cinzel',serif;font-size:13px}
+.zone-hud{font-size:11px;color:var(--muted2);font-style:italic}
+
+/* BODY */
+.body{display:flex;flex:1;overflow:hidden}
+
+/* LEFT PANEL — world */
+.world{flex:1;display:flex;flex-direction:column;padding:10px;gap:8px;overflow-y:auto;min-width:0}
+
+/* Zones */
+.zone-tabs{display:flex;gap:5px;flex-wrap:wrap}
+.ztab{
+  padding:5px 14px;background:var(--btn);border:1px solid var(--border);
+  color:var(--muted2);font-family:'Crimson Text',serif;font-size:13px;
+  border-radius:var(--r);cursor:pointer;transition:.15s;
+}
+.ztab:hover{background:var(--btn-h);color:var(--text)}
+.ztab.active{background:var(--border2);color:var(--gold);border-color:var(--gold3)}
+
+/* Resource grid */
+.section-title{font-family:'Cinzel',serif;font-size:11px;color:var(--muted);letter-spacing:2px;text-transform:uppercase;margin-bottom:4px}
+.res-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(90px,1fr));gap:6px}
+.res-node{
+  background:var(--panel);border:1px solid var(--border);border-radius:var(--r);
+  padding:8px 6px;text-align:center;cursor:pointer;transition:.15s;position:relative;overflow:hidden;
+}
+.res-node:hover:not(.busy){border-color:var(--border2);background:var(--btn-h)}
+.res-node:active:not(.busy){transform:scale(.96)}
+.res-node.busy{opacity:.5;cursor:not-allowed}
+.res-icon{font-size:24px;display:block;margin-bottom:3px;line-height:1}
+.res-name{font-size:10px;color:var(--muted2);margin-bottom:2px}
+.res-qty{font-size:11px;color:var(--gold);font-family:'Cinzel',serif}
+.cd-bar{position:absolute;bottom:0;left:0;height:3px;background:var(--gold3);width:0;transition:width .1s linear}
+
+/* Boss */
+.boss-card{
+  background:linear-gradient(135deg,#1a0505,#0d0a04);
+  border:1px solid #5a1111;border-radius:var(--r);padding:10px 12px;
+}
+.boss-card.hidden{display:none}
+.boss-header{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.boss-icon{font-size:22px}
+.boss-name{font-family:'Cinzel',serif;font-size:13px;color:#ff7070}
+.boss-hp-wrap{flex:1;height:10px;background:#2a0505;border:1px solid #5a1111;border-radius:2px;overflow:hidden}
+.boss-hp-fill{height:100%;background:linear-gradient(90deg,#881111,#ee2222);transition:width .4s}
+.fight-btn{
+  width:100%;padding:6px;background:#3a0808;border:1px solid #8b1111;
+  color:#ff9090;font-family:'Cinzel',serif;font-size:12px;letter-spacing:1px;
+  border-radius:var(--r);cursor:pointer;transition:.15s;margin-top:6px;
+}
+.fight-btn:hover{background:#5a0a0a}
+
+/* Log */
+.log-area{background:var(--dark2);border:1px solid var(--border);border-radius:var(--r);padding:6px 10px;height:100px;overflow-y:auto;font-size:12px;line-height:1.7}
+.log-area p{margin:0;color:var(--muted)}
+.log-area .lg{color:#60cc60}.log-area .lgg{color:var(--gold)}.log-area .lr{color:#cc6060}.log-area .lb{color:#6090dd}
+
+/* RIGHT SIDEBAR */
+.sidebar{width:230px;flex-shrink:0;background:var(--panel2);border-left:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden}
+.tab-bar{display:flex;border-bottom:1px solid var(--border)}
+.stab{flex:1;padding:8px 4px;text-align:center;font-family:'Cinzel',serif;font-size:10px;color:var(--muted);cursor:pointer;transition:.15s;border:none;background:none;letter-spacing:1px}
+.stab:hover{color:var(--text)}
+.stab.active{color:var(--gold);border-bottom:2px solid var(--gold);margin-bottom:-1px}
+.tab-content{flex:1;overflow-y:auto;padding:10px}
+.tab-pane{display:none}.tab-pane.active{display:block}
+
+/* Inventory */
+.inv-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin-bottom:8px}
+.inv-slot{
+  aspect-ratio:1;background:var(--panel);border:1px solid var(--border);border-radius:3px;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  font-size:18px;position:relative;cursor:default;
+}
+.inv-slot .iqty{position:absolute;bottom:1px;right:3px;font-size:9px;color:var(--gold);font-family:'Cinzel',serif}
+.inv-slot.empty{opacity:.2;font-size:10px;color:var(--border2)}
+
+/* Craft */
+.craft-item{
+  background:var(--panel);border:1px solid var(--border);border-radius:var(--r);
+  padding:7px 8px;margin-bottom:5px;cursor:pointer;transition:.15s;
+}
+.craft-item:hover:not(.disabled){border-color:var(--border2);background:var(--btn-h)}
+.craft-item.disabled{opacity:.4;cursor:not-allowed}
+.craft-name{font-size:13px;display:flex;align-items:center;gap:5px;margin-bottom:3px}
+.craft-req{font-size:10px;color:var(--muted);display:flex;flex-wrap:wrap;gap:4px}
+.cr-ok{color:#60cc60}.cr-no{color:#cc6060}
+.rc{color:var(--common)}.rr{color:var(--rare)}.re{color:var(--epic)}
+
+/* Market */
+.market-form{background:var(--panel);border:1px solid var(--border);border-radius:var(--r);padding:8px;margin-bottom:8px}
+.market-form select,.market-form input{
+  width:100%;padding:4px 8px;margin-bottom:5px;background:var(--dark2);
+  border:1px solid var(--border);border-radius:3px;color:var(--text);
+  font-family:'Crimson Text',serif;font-size:13px;outline:none;
+}
+.market-form input:focus,.market-form select:focus{border-color:var(--gold3)}
+.mkt-btn{
+  width:100%;padding:5px;background:var(--btn-h);border:1px solid var(--border2);
+  color:var(--text);font-family:'Crimson Text',serif;font-size:13px;
+  border-radius:3px;cursor:pointer;transition:.15s;
+}
+.mkt-btn:hover{border-color:var(--gold);color:var(--gold)}
+.listing{
+  background:var(--panel);border:1px solid var(--border);border-radius:var(--r);
+  padding:6px 8px;margin-bottom:4px;display:flex;align-items:center;gap:6px;
+}
+.listing-info{flex:1;font-size:11px}
+.listing-price{color:var(--gold);font-family:'Cinzel',serif;font-size:12px}
+.buy-btn{
+  padding:3px 10px;background:#0a1a0a;border:1px solid #226622;color:#60cc60;
+  font-size:11px;border-radius:3px;cursor:pointer;font-family:'Crimson Text',serif;
+}
+.buy-btn:hover{background:#112211}
+
+/* Chat */
+.chat-msgs{height:200px;overflow-y:auto;font-size:12px;line-height:1.6;margin-bottom:6px;padding:4px}
+.chat-msgs p{margin:0;color:var(--muted)}
+.chat-msgs .csys{color:var(--muted2);font-style:italic}
+.chat-msgs .cplr{color:var(--text)}
+.chat-msgs .cname{color:var(--gold);font-weight:600}
+.chat-input-wrap{display:flex;gap:4px}
+.chat-input{
+  flex:1;padding:5px 8px;background:var(--dark2);border:1px solid var(--border);
+  border-radius:3px;color:var(--text);font-family:'Crimson Text',serif;font-size:13px;outline:none;
+}
+.chat-input:focus{border-color:var(--gold3)}
+.chat-send{
+  padding:5px 10px;background:var(--btn-h);border:1px solid var(--border2);
+  color:var(--gold);font-family:'Cinzel',serif;font-size:11px;border-radius:3px;cursor:pointer;
+}
+
+/* Online list */
+.online-item{
+  display:flex;align-items:center;gap:6px;padding:4px 0;
+  border-bottom:1px solid var(--border);font-size:12px;
+}
+.online-item:last-child{border:none}
+.online-dot{width:6px;height:6px;background:#22aa22;border-radius:50%;flex-shrink:0}
+.online-lv{color:var(--gold);font-family:'Cinzel',serif;font-size:10px}
+.online-zone{color:var(--muted);font-size:10px;margin-left:auto}
+
+/* action row */
+.action-row{display:flex;gap:4px;flex-wrap:wrap;margin-top:4px}
+.actn{
+  padding:5px 10px;background:var(--btn);border:1px solid var(--border);
+  color:var(--muted2);font-family:'Crimson Text',serif;font-size:12px;
+  border-radius:var(--r);cursor:pointer;transition:.15s;flex:1;text-align:center;
+}
+.actn:hover{background:var(--btn-h);color:var(--text);border-color:var(--border2)}
+
+/* scrollbar */
+::-webkit-scrollbar{width:4px}::-webkit-scrollbar-track{background:var(--dark)}::-webkit-scrollbar-thumb{background:var(--border2);border-radius:2px}
+
+/* Toast */
+.toast{
+  position:fixed;bottom:20px;left:50%;transform:translateX(-50%);
+  background:#1a1208;border:1px solid var(--gold3);color:var(--gold);
+  font-family:'Cinzel',serif;font-size:12px;padding:8px 20px;border-radius:4px;
+  opacity:0;transition:opacity .3s;pointer-events:none;z-index:999;white-space:nowrap;
+}
+.toast.show{opacity:1}
+
+.panel-title{font-family:'Cinzel',serif;font-size:10px;color:var(--muted);letter-spacing:2px;text-transform:uppercase;margin-bottom:6px;padding-bottom:4px;border-bottom:1px solid var(--border)}
+</style>
+</head>
+<body>
+
+<!-- LOGIN -->
+<div id="login-screen">
+  <div class="login-box">
+    <h1>⚔️ REALM OF ECHOES</h1>
+    <p>MMO RPG — ฟาร์ม • คราฟต์ • สำรวจ</p>
+    <input id="inp-name" placeholder="ชื่อตัวละคร..." maxlength="16">
+    <input id="inp-server" class="server-input" placeholder="Server URL (เช่น http://localhost:3000)" value="http://localhost:3000">
+    <button onclick="doLogin()">⚔️ เข้าสู่โลก</button>
+  </div>
+</div>
+
+<!-- APP -->
+<div id="app">
+  <!-- HUD -->
+  <div class="hud">
+    <span class="char-name" id="h-name">—</span>
+    <span class="lv-badge">Lv.<span id="h-lv">1</span></span>
+    <div class="bar-group"><span class="bar-label">HP</span><div class="bar-wrap"><div class="bar-fill hp-fill" id="h-hp" style="width:100%"></div></div><span class="bar-txt" id="h-hp-txt">100/100</span></div>
+    <div class="bar-group"><span class="bar-label">MP</span><div class="bar-wrap"><div class="bar-fill mp-fill" id="h-mp" style="width:100%"></div></div><span class="bar-txt" id="h-mp-txt">80/80</span></div>
+    <div class="bar-group"><span class="bar-label">XP</span><div class="bar-wrap"><div class="bar-fill xp-fill" id="h-xp" style="width:0%"></div></div></div>
+    <span class="zone-hud" id="h-zone">ป่าเริ่มต้น</span>
+    <span class="gold-hud">🪙 <span id="h-gold">0</span></span>
+  </div>
+
+  <div class="body">
+    <!-- WORLD -->
+    <div class="world">
+      <div class="zone-tabs" id="zone-tabs"></div>
+      <div>
+        <div class="section-title">แหล่งวัสดุ</div>
+        <div class="res-grid" id="res-grid"></div>
+      </div>
+      <div class="action-row">
+        <button class="actn" onclick="doRest()">🏕️ พักฟื้น (5🪙)</button>
+        <button class="actn" onclick="spawnBoss()">💀 เรียกบอส</button>
+      </div>
+      <!-- Boss -->
+      <div class="boss-card hidden" id="boss-card">
+        <div class="boss-header">
+          <span class="boss-icon" id="b-icon">💀</span>
+          <span class="boss-name" id="b-name">บอส</span>
+          <div style="flex:1">
+            <div class="boss-hp-wrap"><div class="boss-hp-fill" id="b-hp" style="width:100%"></div></div>
+            <div style="font-size:10px;color:#cc6060;margin-top:2px" id="b-hp-txt">1000/1000</div>
+          </div>
+        </div>
+        <button class="fight-btn" onclick="fightBoss()">⚔️ โจมตีบอส!</button>
+      </div>
+      <div>
+        <div class="section-title">บันทึกการผจญภัย</div>
+        <div class="log-area" id="log"></div>
+      </div>
+    </div>
+
+    <!-- SIDEBAR -->
+    <div class="sidebar">
+      <div class="tab-bar">
+        <button class="stab active" onclick="showTab('inv')">กระเป๋า</button>
+        <button class="stab" onclick="showTab('craft')">คราฟต์</button>
+        <button class="stab" onclick="showTab('market')">ตลาด</button>
+        <button class="stab" onclick="showTab('social')">สังคม</button>
+      </div>
+      <div class="tab-content">
+        <!-- INV -->
+        <div class="tab-pane active" id="tab-inv">
+          <div class="panel-title">กระเป๋าเดินทาง</div>
+          <div class="inv-grid" id="inv-grid"></div>
+          <div style="font-size:11px;color:var(--muted);margin-top:4px">ATK: <span id="s-atk">8</span> | DEF: <span id="s-def">3</span></div>
+        </div>
+        <!-- CRAFT -->
+        <div class="tab-pane" id="tab-craft">
+          <div class="panel-title">แท่นคราฟต์</div>
+          <div id="craft-list"></div>
+        </div>
+        <!-- MARKET -->
+        <div class="tab-pane" id="tab-market">
+          <div class="panel-title">ตั้งขาย</div>
+          <div class="market-form">
+            <select id="mkt-item"></select>
+            <input id="mkt-qty" type="number" min="1" value="1" placeholder="จำนวน">
+            <input id="mkt-price" type="number" min="1" value="10" placeholder="ราคา 🪙">
+            <button class="mkt-btn" onclick="doList()">🏪 วางขาย</button>
+          </div>
+          <div class="panel-title">รายการตลาด</div>
+          <div id="market-list"></div>
+        </div>
+        <!-- SOCIAL -->
+        <div class="tab-pane" id="tab-social">
+          <div class="panel-title">ออนไลน์ (<span id="online-count">0</span>)</div>
+          <div id="online-list" style="margin-bottom:10px"></div>
+          <div class="panel-title">แชท</div>
+          <div class="chat-msgs" id="chat-msgs"></div>
+          <div class="chat-input-wrap">
+            <input class="chat-input" id="chat-input" placeholder="พิมพ์ข้อความ..." maxlength="100" onkeydown="if(event.key==='Enter')sendChat()">
+            <button class="chat-send" onclick="sendChat()">ส่ง</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// =========================================================
+// STATE
+// =========================================================
+let socket = null;
+let player = null;
+let gameData = null; // { resources, recipes, zones, bosses, market }
+let currentZone = 'forest';
+let localCooldowns = {}; // resId -> cdUntil timestamp
+let cdTimers = {};
+
+// =========================================================
+// LOGIN
+// =========================================================
+function doLogin() {
+  const name = document.getElementById('inp-name').value.trim();
+  const server = document.getElementById('inp-server').value.trim();
+  if (!name) return toast('ใส่ชื่อตัวละครด้วย!');
+  if (!server) return toast('ใส่ Server URL ด้วย!');
+  
+  socket = io(server, { transports: ['websocket','polling'] });
+  
+  socket.on('connect', () => {
+    socket.emit('join', { name });
+  });
+
+  socket.on('connect_error', () => {
+    toast('❌ เชื่อมต่อ Server ไม่ได้ ตรวจสอบ URL');
+  });
+
+  socket.on('init', (data) => {
+    gameData = data;
+    player = data.player;
+    currentZone = player.zone;
+    document.getElementById('login-screen').style.display = 'none';
+    document.getElementById('app').style.display = 'flex';
+    buildZoneTabs();
+    renderResources();
+    renderHUD();
+    renderInventory();
+    renderCrafts();
+    renderMarket(data.market);
+    renderOnline(data.online);
+    addLog('✨ ยินดีต้อนรับสู่ Realm of Echoes!', 'lgg');
+    addLog('กดที่แหล่งวัสดุเพื่อเริ่มฟาร์ม...', '');
+  });
+
+  socket.on('player', (p) => {
+    player = p;
+    renderHUD();
+    renderInventory();
+    renderCrafts();
+    updateMarketDropdown();
+  });
+
+  socket.on('harvested', ({ resId, amt, player: p, cdUntil }) => {
+    player = p;
+    localCooldowns[resId] = cdUntil;
+    startCDBar(resId, cdUntil);
+    const res = gameData.resources[resId];
+    addLog(`✅ เก็บได้ ${res.name} x${amt}`, 'lg');
+    renderHUD();
+    renderInventory();
+    renderCrafts();
+    updateResQty();
+  });
+
+  socket.on('crafted', ({ recipe, player: p }) => {
+    player = p;
+    addLog(`🔨 คราฟต์ ${recipe.name} สำเร็จ! +${recipe.sell}🪙`, 'lgg');
+    renderHUD();
+    renderInventory();
+    renderCrafts();
+    updateMarketDropdown();
+  });
+
+  socket.on('zoneChanged', ({ zone }) => {
+    currentZone = zone;
+    renderResources();
+    updateBossCard();
+  });
+
+  socket.on('bossUpdate', ({ zone, boss }) => {
+    if (gameData) gameData.bosses[zone] = boss;
+    if (zone === currentZone) updateBossCard();
+  });
+
+  socket.on('marketUpdate', (mkt) => {
+    renderMarket(mkt);
+  });
+
+  socket.on('chat', (msg) => {
+    addChatMsg(msg);
+  });
+
+  socket.on('online', (list) => {
+    renderOnline(list);
+  });
+
+  socket.on('err', (msg) => {
+    toast('⚠️ ' + msg);
+    addLog('⚠️ ' + msg, 'lr');
+  });
+}
+
+// =========================================================
+// HUD
+// =========================================================
+function renderHUD() {
+  if (!player) return;
+  document.getElementById('h-name').textContent = player.name;
+  document.getElementById('h-lv').textContent = player.lv;
+  document.getElementById('h-hp').style.width = (player.hp / player.maxHp * 100) + '%';
+  document.getElementById('h-mp').style.width = (player.mp / player.maxMp * 100) + '%';
+  document.getElementById('h-xp').style.width = (player.xp / player.xpNext * 100) + '%';
+  document.getElementById('h-hp-txt').textContent = player.hp + '/' + player.maxHp;
+  document.getElementById('h-mp-txt').textContent = player.mp + '/' + player.maxMp;
+  document.getElementById('h-gold').textContent = player.gold;
+  const zones = gameData?.zones || {};
+  document.getElementById('h-zone').textContent = zones[currentZone]?.name || currentZone;
+  document.getElementById('s-atk').textContent = player.atk;
+  document.getElementById('s-def').textContent = player.def;
+}
+
+// =========================================================
+// ZONES
+// =========================================================
+function buildZoneTabs() {
+  const el = document.getElementById('zone-tabs');
+  el.innerHTML = '';
+  Object.entries(gameData.zones).forEach(([id, z]) => {
+    const btn = document.createElement('button');
+    btn.className = 'ztab' + (id === currentZone ? ' active' : '');
+    btn.textContent = z.name;
+    btn.onclick = () => setZone(id);
+    el.appendChild(btn);
+  });
+}
+
+function setZone(zone) {
+  currentZone = zone;
+  document.querySelectorAll('.ztab').forEach((t, i) => {
+    t.classList.toggle('active', Object.keys(gameData.zones)[i] === zone);
+  });
+  socket.emit('setZone', { zone });
+  renderResources();
+  updateBossCard();
+  addLog('📍 เดินทางไปยัง: ' + gameData.zones[zone].name, 'lb');
+}
+
+// =========================================================
+// RESOURCES
+// =========================================================
+function renderResources() {
+  if (!gameData) return;
+  const grid = document.getElementById('res-grid');
+  grid.innerHTML = '';
+  const zone = gameData.zones[currentZone];
+  if (!zone) return;
+  zone.nodes.forEach(resId => {
+    const res = gameData.resources[resId];
+    if (!res) return;
+    const isBusy = localCooldowns[resId] && Date.now() < localCooldowns[resId];
+    const div = document.createElement('div');
+    div.className = 'res-node' + (isBusy ? ' busy' : '');
+    div.id = 'rnode_' + resId;
+    div.innerHTML = `
+      <span class="res-icon">${res.icon}</span>
+      <div class="res-name">${res.name}</div>
+      <div class="res-qty" id="rqty_${resId}">📦 ${player?.inv[resId] || 0}</div>
+      <div class="cd-bar" id="cdbar_${resId}"></div>
+    `;
+    div.onclick = () => harvest(resId);
+    grid.appendChild(div);
+    if (isBusy) startCDBar(resId, localCooldowns[resId]);
+  });
+}
+
+function updateResQty() {
+  if (!gameData || !player) return;
+  const zone = gameData.zones[currentZone];
+  if (!zone) return;
+  zone.nodes.forEach(resId => {
+    const el = document.getElementById('rqty_' + resId);
+    if (el) el.textContent = '📦 ' + (player.inv[resId] || 0);
+  });
+}
+
+function harvest(resId) {
+  if (localCooldowns[resId] && Date.now() < localCooldowns[resId]) return;
+  socket.emit('harvest', { resId });
+}
+
+function startCDBar(resId, cdUntil) {
+  const node = document.getElementById('rnode_' + resId);
+  const bar = document.getElementById('cdbar_' + resId);
+  if (!node || !bar) return;
+  node.classList.add('busy');
+  const totalMs = cdUntil - Date.now();
+  if (cdTimers[resId]) clearInterval(cdTimers[resId]);
+  cdTimers[resId] = setInterval(() => {
+    const remaining = cdUntil - Date.now();
+    if (remaining <= 0) {
+      clearInterval(cdTimers[resId]);
+      delete cdTimers[resId];
+      node.classList.remove('busy');
+      bar.style.width = '0%';
+      delete localCooldowns[resId];
+    } else {
+      bar.style.width = ((1 - remaining / totalMs) * 100) + '%';
+    }
+  }, 80);
+}
+
+// =========================================================
+// BOSS
+// =========================================================
+function updateBossCard() {
+  if (!gameData) return;
+  const boss = gameData.bosses[currentZone];
+  const card = document.getElementById('boss-card');
+  if (!boss || !boss.alive) { card.classList.add('hidden'); return; }
+  card.classList.remove('hidden');
+  document.getElementById('b-name').textContent = boss.name;
+  document.getElementById('b-icon').textContent = boss.icon || '💀';
+  document.getElementById('b-hp-txt').textContent = boss.hp + '/' + boss.maxHp;
+  document.getElementById('b-hp').style.width = (boss.hp / boss.maxHp * 100) + '%';
+}
+
+function spawnBoss() {
+  const boss = gameData?.bosses[currentZone];
+  if (boss && boss.alive) return toast('บอสยังมีชีวิตอยู่!');
+  // Locally trigger boss view (server will broadcast on fight)
+  if (gameData && gameData.bosses[currentZone]) {
+    gameData.bosses[currentZone].hp = gameData.bosses[currentZone].maxHp;
+    gameData.bosses[currentZone].alive = true;
+    updateBossCard();
+    addLog('💀 ' + gameData.bosses[currentZone].name + ' ปรากฏตัว!', 'lr');
+  }
+}
+
+function fightBoss() {
+  socket.emit('fightBoss');
+}
+
+// =========================================================
+// INVENTORY
+// =========================================================
+function renderInventory() {
+  if (!player) return;
+  const grid = document.getElementById('inv-grid');
+  grid.innerHTML = '';
+  const items = Object.entries(player.inv).filter(([k, v]) => v > 0);
+  const total = Math.max(16, items.length + 2);
+  for (let i = 0; i < Math.min(total, 24); i++) {
+    const slot = document.createElement('div');
+    if (i < items.length) {
+      const [id, qty] = items[i];
+      const res = gameData?.resources[id];
+      const rec = gameData?.recipes?.find(r => r.id === id);
+      const icon = res ? res.icon : rec ? rec.icon : '📦';
+      slot.className = 'inv-slot';
+      slot.title = (res?.name || rec?.name || id) + ' x' + qty;
+      slot.innerHTML = icon + `<span class="iqty">${qty}</span>`;
+    } else {
+      slot.className = 'inv-slot empty';
+      slot.textContent = '·';
+    }
+    grid.appendChild(slot);
+  }
+}
+
+// =========================================================
+// CRAFT
+// =========================================================
+function renderCrafts() {
+  if (!gameData || !player) return;
+  const list = document.getElementById('craft-list');
+  list.innerHTML = '';
+  gameData.recipes.forEach(rec => {
+    const canCraft = Object.entries(rec.req).every(([k, v]) => (player.inv[k] || 0) >= v);
+    const div = document.createElement('div');
+    div.className = 'craft-item' + (canCraft ? '' : ' disabled');
+    const reqHtml = Object.entries(rec.req).map(([k, v]) => {
+      const have = player.inv[k] || 0;
+      const res = gameData.resources[k];
+      return `<span class="${have >= v ? 'cr-ok' : 'cr-no'}">${res?.name || k}: ${have}/${v}</span>`;
+    }).join('');
+    div.innerHTML = `
+      <div class="craft-name">${rec.icon} <span class="r${rec.rarity}">${rec.name}</span> <span style="margin-left:auto;font-size:10px;color:var(--gold)">+${rec.sell}🪙</span></div>
+      <div class="craft-req">${reqHtml}</div>
+    `;
+    if (canCraft) div.onclick = () => socket.emit('craft', { recipeId: rec.id });
+    list.appendChild(div);
+  });
+}
+
+// =========================================================
+// MARKET
+// =========================================================
+function updateMarketDropdown() {
+  if (!player || !gameData) return;
+  const sel = document.getElementById('mkt-item');
+  const cur = sel.value;
+  sel.innerHTML = '';
+  const items = Object.entries(player.inv).filter(([k, v]) => v > 0);
+  items.forEach(([id, qty]) => {
+    const res = gameData.resources[id];
+    const rec = gameData.recipes?.find(r => r.id === id);
+    const name = res?.name || rec?.name || id;
+    const opt = document.createElement('option');
+    opt.value = id;
+    opt.textContent = `${name} (มี ${qty})`;
+    sel.appendChild(opt);
+  });
+  if (cur) sel.value = cur;
+}
+
+function doList() {
+  const itemId = document.getElementById('mkt-item').value;
+  const qty = parseInt(document.getElementById('mkt-qty').value) || 1;
+  const price = parseInt(document.getElementById('mkt-price').value) || 1;
+  if (!itemId) return toast('เลือกไอเทมก่อน');
+  socket.emit('marketList', { itemId, qty, price });
+}
+
+function renderMarket(mkt) {
+  const list = document.getElementById('market-list');
+  list.innerHTML = '';
+  if (!mkt.length) { list.innerHTML = '<div style="color:var(--muted);font-size:12px;text-align:center;padding:10px">ไม่มีสินค้า</div>'; return; }
+  mkt.forEach(listing => {
+    const res = gameData?.resources[listing.itemId];
+    const rec = gameData?.recipes?.find(r => r.id === listing.itemId);
+    const icon = res?.icon || rec?.icon || '📦';
+    const name = res?.name || rec?.name || listing.itemId;
+    const isMine = listing.sellerId === socket?.id;
+    const div = document.createElement('div');
+    div.className = 'listing';
+    div.innerHTML = `
+      <span style="font-size:18px">${icon}</span>
+      <div class="listing-info">
+        <div style="color:var(--text)">${name} x${listing.qty}</div>
+        <div style="color:var(--muted)">โดย ${listing.sellerName}</div>
+      </div>
+      <span class="listing-price">${listing.price}🪙</span>
+      ${!isMine ? `<button class="buy-btn" onclick="socket.emit('marketBuy',{listingId:${listing.id}})">ซื้อ</button>` : '<span style="font-size:10px;color:var(--muted)">ของฉัน</span>'}
+    `;
+    list.appendChild(div);
+  });
+  updateMarketDropdown();
+}
+
+// =========================================================
+// REST
+// =========================================================
+function doRest() {
+  socket.emit('rest');
+}
+
+// =========================================================
+// CHAT
+// =========================================================
+function addChatMsg(msg) {
+  const el = document.getElementById('chat-msgs');
+  const p = document.createElement('p');
+  if (msg.system) {
+    p.className = 'csys';
+    p.textContent = msg.msg;
+  } else {
+    p.className = 'cplr';
+    p.innerHTML = `<span class="cname">[Lv.${msg.lv}] ${msg.name}</span>: ${msg.msg}`;
+  }
+  el.appendChild(p);
+  if (el.children.length > 60) el.removeChild(el.firstChild);
+  el.scrollTop = el.scrollHeight;
+
+  // also echo to log if system
+  if (msg.system) addLog(msg.msg, '');
+}
+
+function sendChat() {
+  const inp = document.getElementById('chat-input');
+  const msg = inp.value.trim();
+  if (!msg) return;
+  socket.emit('chat', { msg });
+  inp.value = '';
+}
+
+// =========================================================
+// ONLINE
+// =========================================================
+function renderOnline(list) {
+  document.getElementById('online-count').textContent = list.length;
+  const el = document.getElementById('online-list');
+  el.innerHTML = '';
+  const zones = gameData?.zones || {};
+  list.forEach(p => {
+    const div = document.createElement('div');
+    div.className = 'online-item';
+    div.innerHTML = `
+      <span class="online-dot"></span>
+      <span>${p.name}</span>
+      <span class="online-lv">Lv.${p.lv}</span>
+      <span class="online-zone">${zones[p.zone]?.name || p.zone}</span>
+    `;
+    el.appendChild(div);
+  });
+}
+
+// =========================================================
+// LOG
+// =========================================================
+function addLog(msg, cls) {
+  const log = document.getElementById('log');
+  const p = document.createElement('p');
+  if (cls) p.className = cls;
+  p.textContent = msg;
+  log.appendChild(p);
+  if (log.children.length > 50) log.removeChild(log.firstChild);
+  log.scrollTop = log.scrollHeight;
+}
+
+// =========================================================
+// TABS
+// =========================================================
+function showTab(id) {
+  document.querySelectorAll('.stab').forEach((t, i) => {
+    const ids = ['inv','craft','market','social'];
+    t.classList.toggle('active', ids[i] === id);
+  });
+  document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
+  document.getElementById('tab-' + id)?.classList.add('active');
+  if (id === 'market') updateMarketDropdown();
+}
+
+// =========================================================
+// TOAST
+// =========================================================
+let toastTimer = null;
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 2500);
+}
+</script>
+</body>
+</html>
